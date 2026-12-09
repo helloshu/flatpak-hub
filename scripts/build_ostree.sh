@@ -31,9 +31,11 @@ fi
 
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
+declare -A ACTIVE_APPS=()
 for app_json in "${ROOT}"/registry/*/app.json; do
   app_dir="$(dirname "${app_json}")"
   app_id="$(basename "${app_dir}")"
+  ACTIVE_APPS["${app_id}"]=1
   manifest="${app_dir}/${app_id}.yml"
   echo "::group::Building extra-data wrapper for ${app_id}"
   (
@@ -53,6 +55,34 @@ for app_json in "${ROOT}"/registry/*/app.json; do
   )
   echo "::endgroup::"
 done
+
+while IFS= read -r ref; do
+  [ -n "${ref}" ] || continue
+  case "${ref}" in
+    app/*|runtime/*)
+      ref_kind="${ref%%/*}"
+      ref_rest="${ref#*/}"
+      ref_id="${ref_rest%%/*}"
+      keep=0
+      if [ -n "${ACTIVE_APPS[${ref_id}]+x}" ]; then
+        keep=1
+      elif [ "${ref_kind}" = "runtime" ]; then
+        for active_id in "${!ACTIVE_APPS[@]}"; do
+          case "${ref_id}" in
+            "${active_id}".*)
+              keep=1
+              break
+              ;;
+          esac
+        done
+      fi
+      if [ "${keep}" -eq 0 ]; then
+        echo "[ostree] Pruning removed ref: ${ref}"
+        ostree --repo="${REPO_DIR}" refs --delete "${ref}"
+      fi
+      ;;
+  esac
+done < <(ostree --repo="${REPO_DIR}" refs)
 
 flatpak build-update-repo \
   --title="Flatpak Hub (helloshu)" \

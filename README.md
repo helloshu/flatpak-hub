@@ -11,7 +11,7 @@
 flatpak --user remote-add --if-not-exists flatpak-hub https://helloshu.github.io/flatpak-hub/flatpak-hub.flatpakrepo
 
 # 安装应用
-flatpak --user install flatpak-hub com.rssh.app
+flatpak --user install flatpak-hub io.github.bpozdena.OneDriveGUI
 
 # 后续自动升级所有已安装应用
 flatpak --user update
@@ -21,7 +21,6 @@ flatpak --user update
 
 | App ID | 应用名称 | 运行时底座 | 上游发版源 |
 | :--- | :--- | :--- | :--- |
-| `com.rssh.app` | [RSSH](https://github.com/shihuili1218/rssh) | `org.gnome.Platform//51` | [`helloshu/auto-builds`](https://github.com/helloshu/auto-builds) (`rssh-*`) |
 | `io.github.anywhere_labs.DshNext` | [DSH NEXT](https://github.com/anywhere-labs/dsh-desktop)（社区版，x86_64） | `org.freedesktop.Platform//25.08` + `org.electronjs.Electron2.BaseApp` | [`helloshu/auto-builds`](https://github.com/helloshu/auto-builds) (`dsh-desktop-v*`) |
 | `io.github.bpozdena.OneDriveGUI` | [OneDriveGUI](https://github.com/bpozdena/OneDriveGUI)（含 `onedrive` CLI，x86_64） | `org.freedesktop.Platform//25.08` | [`helloshu/auto-builds`](https://github.com/helloshu/auto-builds) (`onedrivegui-v*`) |
 
@@ -37,11 +36,11 @@ curl -fsSL -X POST \
   -d '{
     "event_type": "upstream-release",
     "client_payload": {
-      "app_id": "com.rssh.app",
-      "version": "1.0.8",
-      "url": "https://github.com/helloshu/auto-builds/releases/download/rssh-v1.0.8/rssh-1.0.8-linux-x86_64.deb",
+      "app_id": "io.github.bpozdena.OneDriveGUI",
+      "version": "2.4.0",
+      "url": "https://github.com/helloshu/auto-builds/releases/download/onedrivegui-v2.4.0/OneDriveGUI-2.4.0-amd64.deb",
       "sha256": "<64-hex-sha256>",
-      "size": 21476446
+      "size": 63414264
     }
   }'
 ```
