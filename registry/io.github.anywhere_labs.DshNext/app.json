@@ -7,10 +7,10 @@
   "tag_prefix": "dsh-desktop-v",
   "asset_regex": "^DSH-NEXT-.*-amd64\\.deb$",
   "pin": {
-    "version": "2.0.27-next",
-    "date": "2026-12-13",
-    "url": "https://github.com/helloshu/auto-builds/releases/download/dsh-desktop-v2.0.27-next/DSH-NEXT-2.0.27-next-amd64.deb",
-    "sha256": "4b32c19d54bd00f5130c93b55a082d9b18f9cc4364a46f624a9107724b5c6cb4",
-    "size": 410669572
+    "version": "2.0.28-next",
+    "date": "2026-12-15",
+    "url": "https://github.com/helloshu/auto-builds/releases/download/dsh-desktop-v2.0.28-next/DSH-NEXT-2.0.28-next-amd64.deb",
+    "sha256": "2bb64905fb3707ef7b3434d980d8553db8b6eeef8dde989ec5f04d2aa4210011",
+    "size": 411798692
   }
 }
