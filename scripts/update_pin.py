@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -18,6 +19,9 @@ MANAGED_RE = re.compile(
     r"(# BEGIN MANAGED EXTRA-DATA\n)(.*?)( +?# END MANAGED EXTRA-DATA)",
     re.DOTALL,
 )
+VERSION_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SOURCE_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
 def gh_get_json(url: str, token: str):
@@ -42,14 +46,65 @@ def gh_get_text(url: str, token: str) -> str:
         return resp.read().decode("utf-8", errors="replace")
 
 
+def validate_pin_url(meta: dict, url: str) -> str:
+    """Strictly verify extra-data URL belongs to the registered GitHub source_repo release assets."""
+    if not url or re.search(r"[\x00-\x20\x7f]", url):
+        raise SystemExit(f"ERROR: invalid or whitespace-containing url '{url}' for {meta['id']}")
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or parsed.netloc != "github.com":
+        raise SystemExit(
+            f"ERROR: untrusted url host/scheme '{url}' for {meta['id']} (must be https://github.com/...)"
+        )
+    if parsed.query or parsed.fragment:
+        raise SystemExit(f"ERROR: unexpected query/fragment in release url '{url}' for {meta['id']}")
+
+    source_repo = str(meta.get("source_repo", "")).strip()
+    if not SOURCE_REPO_RE.fullmatch(source_repo):
+        raise SystemExit(f"ERROR: invalid source_repo '{source_repo}' in app.json for {meta['id']}")
+
+    expected_prefix = f"/{source_repo}/releases/download/"
+    if not parsed.path.startswith(expected_prefix):
+        raise SystemExit(
+            f"ERROR: url '{url}' does not match registered source_repo '{source_repo}' for {meta['id']}"
+        )
+
+    remainder = parsed.path[len(expected_prefix) :]
+    parts = remainder.split("/")
+    if len(parts) != 2 or any(not p or p in {".", ".."} for p in parts):
+        raise SystemExit(f"ERROR: malformed release asset path '{parsed.path}' for {meta['id']}")
+
+    tag_seg = urllib.parse.unquote(parts[0])
+    asset_name = urllib.parse.unquote(parts[1])
+    if "/" in tag_seg or "/" in asset_name or "\\" in tag_seg or "\\" in asset_name:
+        raise SystemExit(f"ERROR: path traversal in release url '{url}' for {meta['id']}")
+
+    tag_prefix = str(meta.get("tag_prefix", ""))
+    if tag_prefix and not tag_seg.startswith(tag_prefix):
+        raise SystemExit(
+            f"ERROR: release tag '{tag_seg}' does not start with expected tag_prefix '{tag_prefix}' for {meta['id']}"
+        )
+
+    asset_regex = str(meta.get("asset_regex", ""))
+    if asset_regex and not re.search(asset_regex, asset_name):
+        raise SystemExit(
+            f"ERROR: asset '{asset_name}' does not match expected asset_regex '{asset_regex}' for {meta['id']}"
+        )
+    return url
+
+
 def apply_pin_to_files(app_dir: Path, meta: dict, version: str, date_str: str, url: str, sha256: str, size: int) -> bool:
+    version = version.strip()
+    date_str = date_str.strip()
     sha256 = sha256.lower().removeprefix("sha256:").strip()
+    if not VERSION_RE.fullmatch(version):
+        raise SystemExit(f"ERROR: invalid version '{version}' for {meta['id']}")
+    if not DATE_RE.fullmatch(date_str):
+        raise SystemExit(f"ERROR: invalid date '{date_str}' for {meta['id']}")
     if not re.fullmatch(r"[0-9a-f]{64}", sha256):
         raise SystemExit(f"ERROR: invalid sha256 '{sha256}' for {meta['id']}")
     if size <= 0:
         raise SystemExit(f"ERROR: invalid size {size} for {meta['id']}")
-    if not url.startswith("https://"):
-        raise SystemExit(f"ERROR: invalid url '{url}' for {meta['id']}")
+    url = validate_pin_url(meta, url.strip())
 
     changed = False
     old_pin = meta.get("pin", {})

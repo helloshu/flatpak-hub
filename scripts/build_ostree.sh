@@ -23,7 +23,48 @@ if [ -z "${FPR}" ]; then
   echo "ERROR: Failed to extract GPG fingerprint from imported secret key" >&2
   exit 1
 fi
+if [ -f "${ROOT}/config/gpg-public-key.b64" ]; then
+  PUB_GNUPG="${WORK_TMP}/gnupg-pub"
+  mkdir -p "${PUB_GNUPG}"
+  chmod 700 "${PUB_GNUPG}"
+  base64 --decode < "${ROOT}/config/gpg-public-key.b64" | GNUPGHOME="${PUB_GNUPG}" gpg --batch --import >/dev/null 2>&1
+  EXPECTED_FPR="$(GNUPGHOME="${PUB_GNUPG}" gpg --batch --list-keys --with-colons | awk -F: '/^fpr:/{print $10; exit}')"
+  if [ -n "${EXPECTED_FPR}" ] && [ "${FPR}" != "${EXPECTED_FPR}" ]; then
+    echo "ERROR: Imported GPG private key fingerprint (${FPR}) != committed public key (${EXPECTED_FPR})" >&2
+    exit 1
+  fi
+fi
 echo "[ostree] Signing with GPG fingerprint: ${FPR}"
+
+verify_cached_ostree() {
+  ostree --repo="${REPO_DIR}" fsck --quiet || return 1
+  local ref show_out
+  while IFS= read -r ref; do
+    [ -n "${ref}" ] || continue
+    case "${ref}" in
+      app/*|runtime/*)
+        show_out="$(ostree --repo="${REPO_DIR}" show --gpg-homedir="${GNUPGHOME}" "${ref}" 2>&1)" || return 1
+        if printf '%s\n' "${show_out}" | grep -qiE "BAD signature|Can't check signature|No signatures found"; then
+          return 1
+        fi
+        if ! printf '%s\n' "${show_out}" | grep -Fq 'Good signature from'; then
+          return 1
+        fi
+        ;;
+    esac
+  done < <(ostree --repo="${REPO_DIR}" refs)
+  return 0
+}
+
+if [ -f "${REPO_DIR}/config" ]; then
+  if verify_cached_ostree; then
+    echo "[ostree] Verified cached OSTree repository integrity and GPG signatures"
+  else
+    echo "::warning::[ostree] Cached OSTree repository failed fsck or GPG signature verification; rebuilding cleanly from scratch"
+    rm -rf "${REPO_DIR}"
+    mkdir -p "${REPO_DIR}"
+  fi
+fi
 
 if [ ! -f "${REPO_DIR}/config" ]; then
   ostree --repo="${REPO_DIR}" init --mode=archive-z2
