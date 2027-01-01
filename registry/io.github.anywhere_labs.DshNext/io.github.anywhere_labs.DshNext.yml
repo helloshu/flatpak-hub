@@ -36,9 +36,9 @@ modules:
         filename: app.deb
         only-arches:
           - x86_64
-        url: https://github.com/helloshu/auto-builds/releases/download/dsh-desktop-v2.0.31-next/DSH-NEXT-2.0.31-next-amd64.deb
-        sha256: 743a95a6e286098288cf222d6a67b4a9b7b2d5a5f58093e96d80e505105bee1a
-        size: 391341344
+        url: https://github.com/helloshu/auto-builds/releases/download/dsh-desktop-v2.0.32-next/DSH-NEXT-2.0.32-next-amd64.deb
+        sha256: 230a8e5c892bf5ec4a1aaf7d3496df3a3cd7dbf6605a2b32126d8cfe1ae54fb0
+        size: 391343728
       # END MANAGED EXTRA-DATA
       - type: file
         path: apply_extra.sh
